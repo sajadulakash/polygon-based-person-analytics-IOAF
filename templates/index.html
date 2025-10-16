@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BrainCount - Real-time Person Detection</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 50%, #16213e 100%);
+            min-height: 100vh;
+        }
+        
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+        
+        .counter-animation {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        
+        .confetti-animation {
+            animation: confetti-fall 3s ease-out;
+        }
+        
+        @keyframes confetti-fall {
+            0% { transform: translateY(-100vh) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        
+        .number-counter {
+            background: linear-gradient(45deg, #667eea 0%, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        
+        .card-hover:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+        
+        .loading-spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Mobile responsiveness */
+        @media (max-width: 768px) {
+            .counter-animation {
+                font-size: 4rem !important;
+            }
+            
+            .glass-effect {
+                margin: 0.5rem;
+                padding: 1rem;
+            }
+            
+            .grid {
+                gap: 1rem;
+            }
+        }
+        
+        /* Enhanced dark mode support */
+        @media (prefers-color-scheme: dark) {
+            .glass-effect {
+                background: rgba(255, 255, 255, 0.05);
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            }
+        }
+        
+        /* Smooth transitions for all interactive elements */
+        * {
+            transition: all 0.2s ease-in-out;
+        }
+        
+        /* Equal height layout for dashboard cards */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 2rem;
+            align-items: stretch;
+        }
+        
+        .main-counter-card {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-height: 100%;
+        }
+        
+        .sidebar-cards {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            height: 100%;
+        }
+        
+        .sidebar-card {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        
+        /* Clock specific styling */
+        #current-time {
+            font-family: 'Courier New', monospace;
+            letter-spacing: 1px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        #current-date {
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        /* Circular Clock Design */
+        .circular-clock {
+            width: 200px;
+            height: 200px;
+            position: relative;
+        }
+        
+        .clock-face {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            border: 3px solid rgba(255, 255, 255, 0.2);
+            position: relative;
+            box-shadow: 
+                0 8px 32px rgba(0, 0, 0, 0.1),
+                inset 0 1px 0 rgba(255, 255, 255, 0.2);
+        }
+        
+        .clock-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 10;
+        }
+        
+        .clock-time {
+            font-family: 'Courier New', monospace;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: white;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+            margin-bottom: 4px;
+        }
+        
+        .clock-date {
+            font-size: 0.75rem;
+            color: rgba(255, 255, 255, 0.8);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 500;
+        }
+        
+        .clock-hands {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .hour-hand, .minute-hand, .second-hand {
+            position: absolute;
+            background: white;
+            border-radius: 2px;
+            transform-origin: bottom center;
+            transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .hour-hand {
+            width: 4px;
+            height: 50px;
+            top: 50px;
+            left: 98px;
+            background: linear-gradient(to top, #667eea, #764ba2);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .minute-hand {
+            width: 3px;
+            height: 70px;
+            top: 30px;
+            left: 98.5px;
+            background: linear-gradient(to top, #4facfe, #00f2fe);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .second-hand {
+            width: 2px;
+            height: 80px;
+            top: 20px;
+            left: 99px;
+            background: linear-gradient(to top, #f093fb, #f5576c);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        /* Clock container hover effect */
+        .clock-container {
+            transition: all 0.3s ease;
+            z-index: 10;
+        }
+        
+        .clock-container:hover {
+            transform: translateY(-2px) scale(1.05);
+            box-shadow: 0 12px 40px rgba(0,0,0,0.2);
+        }
+        
+        .clock-container:hover .clock-face {
+            box-shadow: 
+                0 12px 40px rgba(0, 0, 0, 0.2),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3);
+        }
+        
+        /* Responsive clock positioning */
+        @media (max-width: 768px) {
+            .clock-container {
+                position: relative !important;
+                top: auto !important;
+                right: auto !important;
+                margin: 1rem auto;
+                display: block;
+                width: fit-content;
+        
+            }
+            
+            .circular-clock {
+                width: 150px;
+                height: 150px;
+            }
+            
+            .clock-time {
+                font-size: 1.2rem !important;
+            }
+            
+            .clock-date {
+                font-size: 0.65rem !important;
+            }
+            
+            .hour-hand {
+                height: 35px;
+                top: 35px;
+                left: 73px;
+            }
+            
+            .minute-hand {
+                height: 50px;
+                top: 20px;
+                left: 73.5px;
+            }
+            
+            .second-hand {
+                height: 55px;
+                top: 15px;
+                left: 74px;
+            }
+        }
+        
+        /* Ensure clock doesn't overlap on smaller screens */
+        @media (max-width: 1024px) {
+            .clock-container {
+                margin-right: 1rem;
+            }
+            
+            .circular-clock {
+                width: 180px;
+                height: 180px;
+            }
+        }
+       
+    </style>
+
+    <style>
+        .logo {
+            transition: all 0.3s ease;
+        }
+
+        .logo:hover {
+            filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.4)) 
+                    drop-shadow(0 0 30px rgba(255, 255, 255, 0.3))
+                    drop-shadow(0 0 60px rgba(102, 126, 234, 0.5));
+            transform: scale(1.05);
+        }
+        
+        .logo-container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 8px 16px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+    <!-- Confetti Container -->
+    <div id="confetti-container" class="fixed inset-0 pointer-events-none z-50"></div>
+    
+    <!-- Main Container -->
+    <div class="w-full mx-auto px-0 pt-8">
+        <!-- Header -->
+        <div class="relative mb-8">
+            <!-- Live Clock - Top Right Corner -->
+            <div class="absolute top-0 right-5 clock-container">
+                <div class="circular-clock">
+                    <div class="clock-face">
+                        <div class="clock-center">
+                            <div id="current-time" class="clock-time">--:--:--</div>
+                            <div id="current-date" class="clock-date">--</div>
+                        </div>
+                        <div class="clock-hands">
+                            <div class="hour-hand" id="hour-hand"></div>
+                            <div class="minute-hand" id="minute-hand"></div>
+                            <div class="second-hand" id="second-hand"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Main Title - Centered -->
+            <div class="text-center">
+                <div class="inline-flex items-center space-x-3 mb-4">
+                    <div class="logo-container flex flex-row gap-2">
+                        <img src="static/images/icon.png" alt="BrainCount Logo2" class="h-12 logo">
+
+                        <img src="static/images/braincount-logo.png" alt="BrainCount Logo" class="h-12 logo">
+                    </div>
+                </div>
+                <p class="text-white/80 text-lg">Real-time Person Detection & Counting System</p>
+            </div>
+        </div>
+
+        <!-- Main Dashboard -->
+        <div class="max-w-[75%] mx-auto">
+            <!-- People Detected Today - Full Width -->
+            <div class="glass-effect rounded-3xl p-4 card-hover mb-4">
+                <div class="text-center">
+                    <div class="flex items-center justify-center mb-2 -mt-2">
+                        <i class="fas fa-user-friends text-[3rem] text-white/80 mr-4"></i>
+                        <h2 class="text-[3rem] font-semibold text-white">Impressions</h2>
+                    </div>
+                    <div class="counter-animation">
+                        <div id="counter" class="text-9xl md:text-[13rem] font-black number-counter mb-6">0</div>
+                    </div>
+                    <div id="timestamp" class="text-white/70 text-lg mb-4">--</div>
+                    <div class="flex items-center justify-center space-x-3">
+                        <div class="w-4 h-4 bg-green-400 rounded-full animate-pulse"></div>
+                        <span class="text-white/80 text-lg">Live Detection Active</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chart and Last Hour Section -->
+        <div class="max-w-[75%] mx-auto mt-8">
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
+                <!-- Chart - Takes 3/4 width -->
+                <div class="lg:col-span-1">
+                    <div class="glass-effect rounded-3xl p-6 card-hover h-full">
+                        <div class="text-center flex flex-col justify-between h-full">
+                            <div class="flex items-center justify-center mb-6">
+                                <i class="fas fa-clock text-3xl text-[#E1B046] mr-3"></i>
+                                <h3 class="text-2xl font-semibold text-white">Last 10 Min</h3>
+                            </div>
+                            <div class="flex-1 flex flex-col justify-center">
+                                <div id="last-hour-count" class="text-6xl font-bold text-[#E1B046] mb-4">0</div>
+                                <div id="last-hour-label" class="text-white/70 text-base mb-4">--</div>
+                                <div id="last-hour-loading" class="hidden">
+                                    <div class="loading-spinner mx-auto"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="lg:col-span-3">
+                    <div class="glass-effect rounded-3xl p-6 card-hover h-full">
+                        <div class="flex items-center justify-center mb-6">
+                            <i class="fas fa-chart-line text-3xl text-[#E1B046] mr-3"></i>
+                            <h2 class="text-3xl font-bold text-white">Impression Trends</h2>
+                        </div>
+                        <div class="relative">
+                            <canvas id="personCountChart" width="400" height="300"></canvas>
+                            <div id="chart-loading" class="absolute inset-0 flex items-center justify-center bg-white/10 backdrop-blur-sm rounded-lg">
+                                <div class="text-center">
+                                    <div class="loading-spinner mx-auto mb-4"></div>
+                                    <p class="text-white/80">Loading chart data...</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-4 text-center">
+                            <div class="inline-flex items-center space-x-6 text-sm text-white/70">
+                                <div class="flex items-center">
+                                    <div class="w-3 h-3 bg-[#E1B046] rounded-full mr-2"></div>
+                                    <span>Impression</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Last Hour Card - Takes 1/4 width -->
+         
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="text-center mt-6">
+            <div class="glass-effect rounded-2xl p-6 inline-block">
+                <p class="text-white/80">
+                    <i class="fas fa-copyright mr-2"></i>
+                    2025 BrainCount - Advanced AI-Powered Person Detection
+                </p>
+            </div>
+        </div>
+    </div>
+    <script>
+        // Global variables
+        let lastCount = 0;
+        let confettiTriggered = new Set(); // Track which counts have triggered confetti
+        let clockInterval; // Store clock interval for cleanup
+        
+        // Confetti function
+        function triggerConfetti() {
+            const colors = ['#667eea', '#764ba2', '#f093fb', '#f5576c', '#4facfe', '#00f2fe'];
+            
+            // Create multiple confetti bursts
+            for (let i = 0; i < 5; i++) {
+                setTimeout(() => {
+                    confetti({
+                        particleCount: 100,
+                        spread: 70,
+                        origin: { y: 0.6 },
+                        colors: colors,
+                        shapes: ['circle', 'square'],
+                        scalar: 1.2
+                    });
+                }, i * 200);
+            }
+            
+            // Add confetti elements to container
+            const container = document.getElementById('confetti-container');
+            for (let i = 0; i < 20; i++) {
+                const confetti = document.createElement('div');
+                confetti.className = 'confetti-animation absolute w-4 h-4 opacity-80';
+                confetti.style.left = Math.random() * 100 + '%';
+                confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                confetti.style.borderRadius = Math.random() > 0.5 ? '50%' : '0';
+                confetti.style.animationDelay = Math.random() * 2 + 's';
+                container.appendChild(confetti);
+                
+                // Remove confetti after animation
+                setTimeout(() => {
+                    if (confetti.parentNode) {
+                        confetti.parentNode.removeChild(confetti);
+                    }
+                }, 3000);
+            }
+        }
+        
+        // Enhanced counter update with confetti
+        function updateCounter(newCount) {
+            const counterElement = document.getElementById('counter');
+            const oldCount = parseInt(counterElement.textContent) || 0;
+            
+            // Animate counter change
+            if (newCount > oldCount) {
+                counterElement.style.transform = 'scale(1.1)';
+                counterElement.style.color = '#4ade80';
+                setTimeout(() => {
+                    counterElement.style.transform = 'scale(1)';
+                    counterElement.style.color = '';
+                }, 300);
+            }
+            
+            counterElement.textContent = newCount;
+            
+            // Check for confetti trigger (every 10 people)
+            const tensCount = Math.floor(newCount / 10);
+            if (tensCount > 0 && !confettiTriggered.has(tensCount)) {
+                confettiTriggered.add(tensCount);
+                triggerConfetti();
+                
+                // Show celebration message
+                showCelebrationMessage(tensCount * 10);
+            }
+        }
+        
+        // Show celebration message
+        function showCelebrationMessage(count) {
+            const message = document.createElement('div');
+            message.className = 'fixed top-20 left-1/2 transform -translate-x-1/2 bg-gradient-to-r from-yellow-400 to-orange-500 text-white px-8 py-4 rounded-full shadow-lg z-50 animate-bounce';
+            message.innerHTML = `<i class="fas fa-trophy mr-2"></i>🎉 ${count} People Detected! 🎉`;
+            // document.body.appendChild(message);
+            
+            setTimeout(() => {
+                message.remove();
+            }, 3000);
+        }
+        
+        // Function to convert 24-hour time to 12-hour AM/PM format
+        function formatTime12Hour(time24) {
+            if (!time24) return '--';
+            const [hours, minutes] = time24.split(':');
+            const hour = parseInt(hours);
+            const ampm = hour >= 12 ? 'PM' : 'AM';
+            const hour12 = hour % 12 || 12; // Convert 0 to 12 for midnight/noon
+            return `${hour12}:${minutes} ${ampm}`;
+        }
+
+        
+        // Enhanced last 10 minutes count function
+        function fetchLastHourCount() {
+            const loadingElement = document.getElementById('last-hour-loading');
+            loadingElement.classList.remove('hidden');
+            
+            fetch('/api/last-hour-count')
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('last-hour-count').textContent = data.count;
+                    // Display the time range in 12-hour format with label
+                    const labelEl = document.getElementById('last-hour-label');
+                    if (data.hour) {
+                        try {
+                            const parts = String(data.hour).split(' - ');
+                            if (parts.length === 2) {
+                                const start12 = formatTime12Hour(parts[0]);
+                                const end12 = formatTime12Hour(parts[1]);
+                                const hour12 = `${start12} - ${end12}`;
+                                labelEl.textContent = `Hour: ${hour12}`;
+                            } else {
+                                // Fallback to raw string if unexpected format
+                                labelEl.textContent = `Hour: ${data.hour}`;
+                            }
+                        } catch (e) {
+                            labelEl.textContent = `Hour: ${data.hour}`;
+                        }
+                    } else {
+                        labelEl.textContent = '--';
+                    }
+                })
+                .catch(error => {
+                    console.error('Error fetching last 10 minutes count:', error);
+                })
+                .finally(() => {
+                    loadingElement.classList.add('hidden');
+                });
+        }
+        
+        // Function to format timestamp to 12-hour format
+        function formatTimestamp12Hour(timestamp) {
+            if (!timestamp) return '--';
+            try {
+                const date = new Date(timestamp);
+                const options = {
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: 'numeric',
+                    minute: '2-digit',
+                    second: '2-digit',
+                    hour12: true
+                };
+                return date.toLocaleString('en-US', options);
+            } catch (e) {
+                return timestamp; // Fallback to original if parsing fails
+            }
+        }
+
+        // Live clock functions
+        function updateClock() {
+            const now = new Date();
+            
+            // Format time in 12-hour format
+            const timeOptions = {
+                hour: 'numeric',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: true
+            };
+            const timeString = now.toLocaleString('en-US', timeOptions);
+            
+            // Format date
+            const dateOptions = {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            };
+            const dateString = now.toLocaleDateString('en-US', dateOptions);
+            
+            // Update DOM elements
+            const timeElement = document.getElementById('current-time');
+            const dateElement = document.getElementById('current-date');
+            
+            if (timeElement) {
+                timeElement.textContent = timeString;
+            }
+            if (dateElement) {
+                dateElement.textContent = dateString;
+            }
+            
+            // Update clock hands
+            updateClockHands(now);
+        }
+        
+        function updateClockHands(now) {
+            const hours = now.getHours() % 12;
+            const minutes = now.getMinutes();
+            const seconds = now.getSeconds();
+            
+            // Calculate angles
+            const hourAngle = (hours * 30) + (minutes * 0.5); // 30 degrees per hour + minute adjustment
+            const minuteAngle = minutes * 6; // 6 degrees per minute
+            const secondAngle = seconds * 6; // 6 degrees per second
+            
+            // Update hand rotations
+            const hourHand = document.getElementById('hour-hand');
+            const minuteHand = document.getElementById('minute-hand');
+            const secondHand = document.getElementById('second-hand');
+            
+            if (hourHand) {
+                hourHand.style.transform = `rotate(${hourAngle}deg)`;
+            }
+            if (minuteHand) {
+                minuteHand.style.transform = `rotate(${minuteAngle}deg)`;
+            }
+            if (secondHand) {
+                secondHand.style.transform = `rotate(${secondAngle}deg)`;
+            }
+        }
+
+        function startClock() {
+            // Update immediately
+            updateClock();
+            
+            // Update every second
+            clockInterval = setInterval(updateClock, 1000);
+        }
+
+        function stopClock() {
+            if (clockInterval) {
+                clearInterval(clockInterval);
+                clockInterval = null;
+            }
+        }
+
+        // Initialize EventSource for real-time updates
+        const evtSource = new EventSource("/api/stream");
+        evtSource.onmessage = function(event) {
+            const data = JSON.parse(event.data);
+            updateCounter(data.count);
+            const formattedTime = formatTimestamp12Hour(data.timestamp);
+            document.getElementById("timestamp").textContent = "Last updated: " + formattedTime;
+        };
+        
+        // Handle EventSource errors
+        evtSource.onerror = function(event) {
+            console.error('EventSource failed:', event);
+            document.getElementById("timestamp").textContent = "Connection lost - attempting to reconnect...";
+        };
+        
+        // Initial count fetch
+        fetch('/api/person-count')
+            .then(response => response.json())
+            .then(data => {
+                updateCounter(data.count);
+                const formattedTime = formatTimestamp12Hour(data.timestamp);
+                document.getElementById("timestamp").textContent = "Last updated: " + formattedTime;
+            })
+            .catch(error => {
+                console.error('Error fetching initial count:', error);
+            });
+        
+        // Fetch last hour count on load and every minute
+        fetchLastHourCount();
+        setInterval(fetchLastHourCount, 60 * 1000);
+        
+        // Add some interactive effects
+        document.addEventListener('DOMContentLoaded', function() {
+            // Start the live clock
+            startClock();
+            
+            // Add click effect to cards
+            const cards = document.querySelectorAll('.card-hover');
+            cards.forEach(card => {
+                card.addEventListener('click', function() {
+                    this.style.transform = 'scale(0.98)';
+                    setTimeout(() => {
+                        this.style.transform = '';
+                    }, 150);
+                });
+            });
+            
+        });
+
+        // Clean up clock when page is unloaded
+        window.addEventListener('beforeunload', function() {
+            stopClock();
+        });
+
+        // Chart functionality
+        let personCountChart = null;
+        let chartData = {
+            labels: [],
+            datasets: [{
+                label: 'Person Count',
+                data: [],
+                borderColor: '#E1B046',
+                backgroundColor: 'rgba(225, 176, 70, 0.15)',
+                borderWidth: 3,
+                fill: true,
+                tension: 0.4,
+                pointBackgroundColor: '#E1B046',
+                pointBorderColor: 'rgba(255, 255, 255, 0.8)',
+                pointBorderWidth: 2,
+                pointRadius: 6,
+                pointHoverRadius: 8
+            }]
+        };
+
+        // Initialize chart
+        function initializeChart() {
+            const ctx = document.getElementById('personCountChart').getContext('2d');
+            
+            personCountChart = new Chart(ctx, {
+                type: 'line',
+                data: chartData,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false // We have custom legend
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                            titleColor: 'white',
+                            bodyColor: 'white',
+                            borderColor: 'rgba(255, 255, 255, 0.2)',
+                            borderWidth: 1,
+                            cornerRadius: 8,
+                            displayColors: true,
+                            callbacks: {
+                                title: function(context) {
+                                    return 'Time: ' + context[0].label;
+                                },
+                                label: function(context) {
+                                    return context.dataset.label + ': ' + context.parsed.y;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.1)',
+                                drawBorder: false
+                            },
+                            ticks: {
+                                color: 'rgba(255, 255, 255, 0.7)',
+                                font: {
+                                    size: 12
+                                },
+                                maxTicksLimit: 8
+                            }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.1)',
+                                drawBorder: false
+                            },
+                            ticks: {
+                                color: 'rgba(255, 255, 255, 0.7)',
+                                font: {
+                                    size: 12
+                                },
+                                stepSize: 1
+                            }
+                        }
+                    },
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    },
+                    animation: {
+                        duration: 1000,
+                        easing: 'easeInOutQuart'
+                    }
+                }
+            });
+        }
+
+        // Fetch chart data
+        function fetchChartData() {
+            const loadingElement = document.getElementById('chart-loading');
+            loadingElement.classList.remove('hidden');
+            
+            fetch('/api/chart-data')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        updateChart(data.data);
+                    } else {
+                        console.error('Error fetching chart data:', data.error);
+                        showChartError('Failed to load chart data');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error fetching chart data:', error);
+                    showChartError('Connection error');
+                })
+                .finally(() => {
+                    loadingElement.classList.add('hidden');
+                });
+        }
+
+        // Update chart with new data
+        function updateChart(data) {
+            if (!personCountChart) return;
+            
+            // Clear existing data
+            chartData.labels = [];
+            chartData.datasets[0].data = [];
+            
+            // Process data
+            data.forEach(item => {
+                const time = new Date(item.timestamp);
+                const timeLabel = time.toLocaleTimeString('en-US', { 
+                    hour: '2-digit', 
+                    minute: '2-digit',
+                    hour12: true 
+                });
+                
+                chartData.labels.push(timeLabel);
+                chartData.datasets[0].data.push(item.count);
+            });
+            
+            // Update chart
+            personCountChart.update('active');
+        }
+
+        // Show chart error
+        function showChartError(message) {
+            const canvas = document.getElementById('personCountChart');
+            const ctx = canvas.getContext('2d');
+            
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+            ctx.font = '16px Inter';
+            ctx.textAlign = 'center';
+            ctx.fillText(message, canvas.width / 2, canvas.height / 2);
+        }
+
+        // Initialize chart when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize chart after a short delay to ensure DOM is ready
+            setTimeout(() => {
+                initializeChart();
+                fetchChartData();
+                
+                // Refresh chart data every 2 minutes
+                setInterval(fetchChartData, 2 * 60 * 1000);
+            }, 1000);
+        });
+    </script>
+</body>
+</html>
